@@ -1,0 +1,67 @@
+# Copyright 2026 ETF2L Contributors, davenonymous
+#
+# Runs the tests of both scripts, and lints the scripts, the tests, the
+# workflows and the example workflow with pinned versions of shellcheck and
+# actionlint.
+name: CI
+
+on:
+  push:
+    branches: ["**"]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Test the scripts
+        run: |
+          status=0
+          for test in tests/*_test.sh; do
+            echo "== $test"
+            "$test" || status=1
+          done
+          exit "$status"
+
+  lint:
+    runs-on: ubuntu-latest
+    env:
+      SHELLCHECK_VERSION: 0.12.0
+      SHELLCHECK_SHA256: 28827970d4166f58329182a0593f506ea54b40e34f18414ff43392baff9dc754
+      ACTIONLINT_VERSION: 1.7.12
+      ACTIONLINT_SHA256: 8aca8db96f1b94770f1b0d72b6dddcb1ebb8123cb3712530b08cc387b349a3d8
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Install shellcheck and actionlint
+        run: |
+          tools="$RUNNER_TEMP/lint-tools"
+          mkdir -p "$tools"
+          cd "$tools"
+          releases=https://github.com/koalaman/shellcheck/releases/download
+          curl -fsSL -o shellcheck.tar.xz \
+            "$releases/v$SHELLCHECK_VERSION/shellcheck-v$SHELLCHECK_VERSION.linux.x86_64.tar.xz"
+          echo "$SHELLCHECK_SHA256  shellcheck.tar.xz" | sha256sum -c --quiet -
+          tar -xJf shellcheck.tar.xz --strip-components=1 "shellcheck-v$SHELLCHECK_VERSION/shellcheck"
+          releases=https://github.com/rhysd/actionlint/releases/download
+          curl -fsSL -o actionlint.tar.gz \
+            "$releases/v$ACTIONLINT_VERSION/actionlint_${ACTIONLINT_VERSION}_linux_amd64.tar.gz"
+          echo "$ACTIONLINT_SHA256  actionlint.tar.gz" | sha256sum -c --quiet -
+          tar -xzf actionlint.tar.gz actionlint
+          echo "$tools" >>"$GITHUB_PATH"
+
+      - name: shellcheck
+        run: shellcheck watch-tf2-update.sh scripts/*.sh tests/*.sh
+
+      # actionlint runs shellcheck on the run: scripts as well.
+      - name: actionlint
+        run: actionlint .github/workflows/*.yml examples/*.yml

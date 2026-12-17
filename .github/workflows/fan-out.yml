@@ -1,0 +1,80 @@
+# Copyright 2026 ETF2L Contributors, davenonymous
+#
+# Started by watch-tf2-update.sh from our server when Steam reports a new TF2
+# version: starts .github/workflows/tf2-update.yml in every repository the
+# GitHub App is installed on. A version an earlier successful run announced is
+# not announced again; a version that is not digits only, or an earlier-run
+# check that cannot tell, fails the run.
+name: Fan out
+# The earlier-run check below matches on this title.
+run-name: TF2 ${{ inputs.tf2_version }}
+
+on:
+  workflow_dispatch:
+    inputs:
+      tf2_version:
+        description: The TF2 version to announce (Steam's required_version)
+        required: true
+        type: string
+
+permissions:
+  actions: read
+  contents: read
+
+# bash -eo pipefail: a failing command in a pipe fails the step.
+defaults:
+  run:
+    shell: bash
+
+concurrency:
+  group: fan-out
+  cancel-in-progress: false
+
+jobs:
+  fan-out:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    # Holds the app's key and client ID, and is restricted to main.
+    environment: fan-out
+    steps:
+      - name: Check the version
+        env:
+          TF2_VERSION: ${{ inputs.tf2_version }}
+        run: |
+          if [[ ! $TF2_VERSION =~ ^[0-9]+$ ]]; then
+            echo "::error::tf2_version must be digits only"
+            exit 1
+          fi
+
+      # Pinned to a commit: this job holds the app's key.
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Look for an earlier run for this version
+        id: earlier
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TITLE: TF2 ${{ inputs.tf2_version }}
+        run: |
+          announced=$(gh run list --workflow fan-out.yml --status success --limit 200 --json displayTitle \
+            | jq --arg title "$TITLE" 'any(.[]; .displayTitle == $title)')
+          case $announced in
+            true) echo "::notice::$TITLE was announced by an earlier run, nothing to do" ;;
+            false) ;;
+            *)
+              echo "::error::Cannot tell whether an earlier run announced $TITLE"
+              exit 1
+              ;;
+          esac
+          echo "announced=$announced" >> "$GITHUB_OUTPUT"
+
+      - name: Start the workflows
+        if: steps.earlier.outputs.announced == 'false'
+        env:
+          APP_CLIENT_ID: ${{ vars.APP_CLIENT_ID }}
+          APP_PRIVATE_KEY: ${{ secrets.APP_PRIVATE_KEY }}
+          TF2_VERSION: ${{ inputs.tf2_version }}
+          # Unset, the script handles 8 installations at the same time.
+          FAN_OUT_PARALLEL_INSTALLATIONS: ${{ vars.FAN_OUT_PARALLEL_INSTALLATIONS }}
+        run: scripts/fan-out.sh

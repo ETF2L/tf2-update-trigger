@@ -1,0 +1,35 @@
+# Copy to .github/workflows/tf2-update.yml on your default branch. The TF2
+# Update Trigger app starts it after every TF2 update; the file name and the
+# input tf2_version are fixed, everything else is yours.
+name: TF2 update
+
+on:
+  workflow_dispatch:
+    inputs:
+      tf2_version:
+        description: The TF2 version that was released (empty on a manual run)
+        required: false
+        type: string
+
+# Name what the workflow needs; this one only reads the repository.
+permissions:
+  contents: read
+
+jobs:
+  # A job with steps of its own ...
+  announce:
+    runs-on: ubuntu-latest
+    steps:
+      - env:
+          TF2_VERSION: ${{ inputs.tf2_version }}
+        run: echo "TF2 is now at version ${TF2_VERSION:-unknown}"
+
+  # ... or one that runs a workflow you already have. It needs
+  # "workflow_call:" among its triggers, with tf2_version under its inputs,
+  # and gets no more permissions than this workflow grants:
+  #
+  # gamedata:
+  #   uses: ./.github/workflows/gamedata-update.yml
+  #   with:
+  #     tf2_version: ${{ inputs.tf2_version }}
+  #   secrets: inherit

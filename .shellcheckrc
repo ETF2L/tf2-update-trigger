@@ -1,0 +1,6 @@
+# Copyright 2026 ETF2L Contributors, davenonymous
+#
+# The tests source tests/lib.sh, next to them: shellcheck follows it from the
+# script's directory, without -x.
+source-path=SCRIPTDIR
+external-sources=true
