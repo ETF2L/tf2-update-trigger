@@ -23,8 +23,8 @@ Steam  <->  watch-tf2-update.sh  -->  Fan out workflow  -->  tf2-update.yml
 
 ## Using it in your repository
 
-1. Install the TF2 Update Trigger app on your account or organization and select the repositories it may reach.
-   The app is not registered yet; its install link will be added to this step once it is.
+1. Install the [TF2 Update Trigger](https://github.com/apps/tf2-update-trigger/installations/select_target) app on
+   your account or organization and select the repositories it may reach.
 2. Add `.github/workflows/tf2-update.yml` to the default branch of each of them. Start from
    [`examples/tf2-update.yml`](examples/tf2-update.yml):
 
